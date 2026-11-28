@@ -141,6 +141,18 @@ func (a *ArgoClient) appInstanceName(app v1alpha1.Application, argoSettings *set
 	return app.InstanceName(controllerNamespace)
 }
 
+// newArgoDB returns Argo CD's settings manager and db, plus the func that stops the
+// settings manager's informers (configmaps, secrets and cluster secrets of the
+// namespace, each with its own watch). They run until ctx is done, and the ctx of a
+// check is context.Background() (queue.processRequest): without the cancel, every
+// manifest generation left 3 informers running forever — ~34 goroutines and 3 watches
+// each, plus a copy of the namespace's secrets, until the pod was OOMKilled (medgrupo.8).
+func (a *ArgoClient) newArgoDB(ctx context.Context) (*argosettings.SettingsManager, db.ArgoDB, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	settingsMgr := argosettings.NewSettingsManager(ctx, a.k8s, a.cfg.ArgoCDNamespace)
+	return settingsMgr, db.NewDB(a.cfg.ArgoCDNamespace, settingsMgr, a.k8s), cancel
+}
+
 // generateManifestForExternalChart handles manifest generation for external Helm chart
 // sources (OCI registries and HTTPS Helm repos). Instead of streaming local files via
 // GenerateManifestWithFiles, it calls GenerateManifest directly — the repo-server will
@@ -163,8 +175,8 @@ func (a *ArgoClient) generateManifestForExternalChart(ctx context.Context, app v
 		return nil, errors.Wrap(err, "failed to get settings")
 	}
 
-	settingsMgr := argosettings.NewSettingsManager(ctx, a.k8s, a.cfg.ArgoCDNamespace)
-	argoDB := db.NewDB(a.cfg.ArgoCDNamespace, settingsMgr, a.k8s)
+	settingsMgr, argoDB, stopInformers := a.newArgoDB(ctx)
+	defer stopInformers()
 
 	helmRepos, err := argoDB.ListHelmRepositories(ctx)
 	if err != nil {
@@ -304,8 +316,8 @@ func (a *ArgoClient) generateManifests(ctx context.Context, app v1alpha1.Applica
 		return nil, errors.Wrap(err, "failed to get settings")
 	}
 
-	settingsMgr := argosettings.NewSettingsManager(ctx, a.k8s, a.cfg.ArgoCDNamespace)
-	argoDB := db.NewDB(a.cfg.ArgoCDNamespace, settingsMgr, a.k8s)
+	settingsMgr, argoDB, stopInformers := a.newArgoDB(ctx)
+	defer stopInformers()
 
 	var packageDir string
 

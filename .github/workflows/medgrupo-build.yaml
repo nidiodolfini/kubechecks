@@ -1,7 +1,8 @@
 # Fork medgrupo: build da imagem com os patches medgrupo (shouldInclude
 # multi-source, ENTRYPOINT, RepoHostedOnVcs, webhook automatico no app_watcher,
 # NoRevisionCache no ManifestRequest, AppSet/projeto de outra instancia ignorados, conftest em tabela Markdown,
-# limpeza por TTL do cache de archives sem veto do refCount).
+# limpeza por TTL do cache de archives sem veto do refCount, informers do
+# SettingsManager parados ao fim de cada geracao de manifesto).
 # Empurra p/ ghcr.io/nidiodolfini/kubechecks:<tag>.
 # Base upstream: v3.5.1 (branch medgrupo/v3.5.1). O go test dos pacotes tocados
 # roda ANTES do build — é o unico guarda dos patches (upstream so testa em PR).
@@ -13,7 +14,7 @@ on:
     inputs:
       tag:
         description: 'tag da imagem'
-        default: 'v3.5.1-medgrupo.7'
+        default: 'v3.5.1-medgrupo.8'
 permissions:
   contents: read
   packages: write
@@ -22,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       IMG: ghcr.io/nidiodolfini/kubechecks
-      TAG: v3.5.1-medgrupo.7
+      TAG: v3.5.1-medgrupo.8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
